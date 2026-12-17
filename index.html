@@ -332,11 +332,23 @@ button { font: inherit; }
 .method-figure figcaption { margin: 10px auto 0; max-width: var(--text-width); font-size: 14px; color: var(--muted); }
 .xattn { max-width: 1000px; margin: 36px auto 0; padding: 24px 28px; background: var(--cell); border-radius: var(--radius); }
 .xattn h3 { margin: 0 0 12px; font-size: 1.1rem; }
-.xattn-video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; background: #fff; }
+.xattn-player { overflow: hidden; border-radius: 8px; background: #fff; }
+.xattn-video { display: block; width: 100%; aspect-ratio: 16 / 9; cursor: pointer; }
+.xattn-controls:not([hidden]) {
+  display: flex; align-items: center; gap: 8px; padding: 2px 8px; border-top: 1px solid var(--line);
+  font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.xattn-controls button { background: none; border: 0; color: inherit; cursor: pointer; height: 40px; min-width: 40px; border-radius: 6px; }
+.xattn-controls button:hover { background: var(--cell); }
+.xattn-toggle { width: 52px; font-weight: 600; }
+.xattn-controls input { flex: 1; min-width: 0; height: 32px; margin: 0; accent-color: var(--grog); cursor: pointer; }
+.xattn-controls svg { vertical-align: middle; }
+.xattn-player:fullscreen { display: flex; flex-direction: column; background: #fff; }
+.xattn-player:fullscreen video { flex: 1; min-height: 0; object-fit: contain; }
 .xattn-steps { margin: 18px 0 0; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; font-size: 14.5px; }
 .xattn-steps li { counter-increment: step; }
 .xattn-steps li::before { content: counter(step) ". "; font-weight: 700; }
-.xattn-note { margin: 16px 0 0; font-size: 14px; color: var(--muted); }
+.xattn-note { margin: 16px 0 0; font-size: 14px; color: #000; }
 @media (max-width: 760px) { 
   </style>
   <style>
@@ -356,9 +368,10 @@ button { font: inherit; }
     .xattn { max-width: var(--wide-width); }
     .xattn h3.xattn-title { font-weight: 400; }  /* only the two key phrases bold (11-30) */
     .xattn h3.xattn-title strong { font-weight: 700; }
-    .xattn-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    .xattn-pair .xattn-video { aspect-ratio: 800 / 660; }
-    @media (max-width: 640px) { .xattn-pair { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      .xattn { padding: 16px 10px; }
+      .xattn-steps { grid-template-columns: 1fr; gap: 8px; }
+    }
     .axes-gizmo { position: absolute; left: 10px; bottom: 10px; z-index: 3; width: 76px; height: 76px; pointer-events: none;
       background: rgba(255, 255, 255, .82); border-radius: 50%; box-shadow: 0 1px 6px rgba(0, 0, 0, .15); }
     .axes-gizmo text { font: 700 11px/1 system-ui, sans-serif; }
@@ -497,16 +510,25 @@ button { font: inherit; }
       </figure>
       <div class="xattn">
         <h3 class="xattn-title">Key to our design: a <strong>point-to-voxel encoder</strong> with efficient <strong>local cross-attention</strong></h3>
-        <div class="xattn-pair">
-          <video class="xattn-video" src="assets/media/xattn_global_d.mp4" poster="assets/media/xattn_global_d_poster.jpg" muted playsinline autoplay preload="auto" aria-label="Animation: global cross-attention, every voxel attends to every point"></video>
-          <video class="xattn-video" src="assets/media/xattn_local_d.mp4" poster="assets/media/xattn_local_d_poster.jpg" muted playsinline autoplay preload="auto" aria-label="Animation: Grog3D's local cross-attention, each voxel attends only to its own points"></video>
+        <div class="xattn-player">
+          <video class="xattn-video" src="assets/media/grog_point2vox_encoder_v5.mp4" muted playsinline autoplay loop controls preload="auto" aria-label="Grog3D point-to-voxel encoder and comparison of global and local cross-attention"></video>
+          <div class="xattn-controls" hidden>
+            <button type="button" class="xattn-toggle">Play</button>
+            <input type="range" min="0" value="0" step="0.01" aria-label="Video position">
+            <span class="xattn-time"></span>
+            <button type="button" class="xattn-fullscreen" aria-label="Enter fullscreen">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M2 7V2H7 M11 2H16V7 M16 11V16H11 M7 16H2V11"/>
+              </svg>
+            </button>
+          </div>
         </div>
         <ol class="xattn-steps">
-          <li><strong>Bin.</strong> Each reconstructed point falls into one voxel of the generator's grid.</li>
-          <li><strong>Sample.</strong> Crowded voxels keep up to 1,024 points, picked by farthest-point sampling so they cover the voxel.</li>
-          <li><strong>Attend.</strong> A query for the voxel attends only to its own points (position, colour, confidence) and adds the result to the generator's token for that voxel.</li>
+          <li><strong>Lift.</strong> VGGT-&Omega; reconstructs a 3D point cloud and estimates camera poses from the input images.</li>
+          <li><strong>Voxelize.</strong> Each 3D point falls into one voxel of the generator's grid. Every voxel has a query token.</li>
+          <li><strong>Cross-attend.</strong> Each occupied voxel's query attends to local point features (position, colour and confidence). In crowded voxels, farthest-point sampling selects up to 1,024 points.</li>
         </ol>
-        <p class="xattn-note">Global cross-attention lets every voxel look at every point, at a cost of voxels &times; points. Local cross-attention looks only at each voxel's own points, at a cost linear in the number of voxels; voxels with no points are left to the generator's prior.</p>
+        <p class="xattn-note">Global cross-attention lets every voxel look at every point, at a cost of voxels &times; points. Local cross-attention looks only at each voxel's own points, at a cost linear in the number of voxels. The generator relies on its prior for empty voxels.</p>
       </div>
     </section>
 
@@ -628,12 +650,52 @@ button { font: inherit; }
       n.replaceWith(frag);
     });
   })();
-  // Global | local explainers: same length, restarted together so they stay in step.
+  // Keep the timeline below the animation so the legend stays visible when paused.
   (function () {
-    const clips = [...document.querySelectorAll('.xattn-video')];
-    clips.forEach(v => v.addEventListener('ended', () => {
-      if (clips.every(u => u.ended)) clips.forEach(u => { u.currentTime = 0; u.play().catch(() => {}); });
-    }));
+    const player = document.querySelector('.xattn-player');
+    const video = player.querySelector('video');
+    const controls = player.querySelector('.xattn-controls');
+    const toggle = controls.querySelector('.xattn-toggle');
+    const slider = controls.querySelector('input');
+    const time = controls.querySelector('.xattn-time');
+    const fullscreen = controls.querySelector('.xattn-fullscreen');
+    const format = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+    function updateTime() {
+      slider.value = video.currentTime;
+      time.textContent = format(video.currentTime) + ' / ' + format(video.duration);
+      slider.setAttribute('aria-valuetext', time.textContent);
+    }
+    function updateButton() {
+      toggle.textContent = video.paused ? 'Play' : 'Pause';
+    }
+    function togglePlayback() {
+      if (video.paused) video.play().catch(updateButton);
+      else video.pause();
+    }
+    toggle.addEventListener('click', togglePlayback);
+    video.addEventListener('click', togglePlayback);
+    video.addEventListener('play', updateButton);
+    video.addEventListener('pause', updateButton);
+    slider.addEventListener('input', () => { video.currentTime = slider.valueAsNumber; });
+    video.addEventListener('timeupdate', updateTime);
+    fullscreen.hidden = !document.fullscreenEnabled && !video.webkitEnterFullscreen;
+    fullscreen.addEventListener('click', () => {
+      if (document.fullscreenElement === player) document.exitFullscreen();
+      else if (document.fullscreenEnabled) player.requestFullscreen();
+      else video.webkitEnterFullscreen();
+    });
+    document.addEventListener('fullscreenchange', () => {
+      fullscreen.setAttribute('aria-label', document.fullscreenElement === player ? 'Exit fullscreen' : 'Enter fullscreen');
+    });
+    function showControls() {
+      slider.max = video.duration;
+      updateButton();
+      updateTime();
+      video.controls = false;
+      controls.hidden = false;
+    }
+    if (video.readyState >= 1) showControls();
+    else video.addEventListener('loadedmetadata', showControls, { once: true });
   })();
   </script>
   <script type="module">
